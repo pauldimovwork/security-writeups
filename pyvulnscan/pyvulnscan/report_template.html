@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyVulnScan Report</title>
+<style>
+  :root {
+    --ink: #1c2330; --muted: #5d6778; --line: #dfe3ea; --paper: #f5f6f8;
+    --card: #ffffff; --navy: #1f3864;
+    --high: #b3261e; --high-bg: #fbe9e7;
+    --medium: #9a5b00; --medium-bg: #fdf1dc;
+    --low: #2f5d8a; --low-bg: #e6eff8;
+    --good: #1e7a46;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 15px/1.55 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 56px; }
+  h1 { font-size: 22px; margin: 0; color: var(--navy); }
+  h2 { font-size: 16px; margin: 36px 0 12px; color: var(--navy); }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; word-break: break-all; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+
+  .top { display: flex; gap: 24px; align-items: center; padding: 24px; margin-top: 20px; flex-wrap: wrap; }
+  .grade { width: 104px; height: 104px; border-radius: 50%; flex: none; display: flex;
+           align-items: center; justify-content: center; font-size: 40px; font-weight: 700;
+           color: #fff; background: var(--high); }
+  .grade.g-A { background: var(--good); }
+  .grade.g-B { background: #4f7f2a; }
+  .grade.g-C { background: var(--medium); }
+  .score { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .score small { font-size: 16px; font-weight: 400; color: var(--muted); }
+  .meaning { margin-top: 4px; }
+  .counts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .pill.High { color: var(--high); background: var(--high-bg); }
+  .pill.Medium { color: var(--medium); background: var(--medium-bg); }
+  .pill.Low { color: var(--low); background: var(--low-bg); }
+
+  .note { margin-top: 16px; padding: 12px 16px; border-left: 4px solid var(--medium);
+          background: var(--medium-bg); border-radius: 4px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 16px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12.5px; color: var(--muted); font-weight: 600; background: #fafbfc; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .zero { color: var(--muted); }
+
+  .finding { padding: 18px 20px; margin-bottom: 12px; border-left: 5px solid var(--low); }
+  .finding.High { border-left-color: var(--high); }
+  .finding.Medium { border-left-color: var(--medium); }
+  .finding header { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .finding h3 { font-size: 15.5px; margin: 0; }
+  .where { color: var(--muted); font-size: 13px; margin-left: auto; }
+  pre { margin: 12px 0; padding: 10px 12px; background: #f1f3f6; border-radius: 6px;
+        overflow-x: auto; font: 13px/1.5 Consolas, "Courier New", monospace; }
+  dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 6px 12px; }
+  dt { color: var(--muted); font-size: 13px; }
+  dd { margin: 0; }
+  .allclear { padding: 24px; text-align: center; color: var(--good); font-weight: 600; }
+  footer { margin-top: 32px; color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PyVulnScan Security Report</h1>
+  <div class="sub">{{ summary.target }} &middot; {{ summary.generated }}</div>
+
+  <section class="card top">
+    <div class="grade g-{{ summary.grade[0] }}">{{ summary.grade }}</div>
+    <div>
+      <div class="score">{{ summary.score }} <small>/ 100</small></div>
+      <div class="meaning">{{ summary.meaning }}</div>
+      <div class="counts">
+        <span class="pill High">{{ summary.counts.High }} High</span>
+        <span class="pill Medium">{{ summary.counts.Medium }} Medium</span>
+        <span class="pill Low">{{ summary.counts.Low }} Low</span>
+      </div>
+    </div>
+  </section>
+
+  {% if summary.incomplete %}
+  <div class="note">Not every scanner ran, so some problems may have been missed and the real score could be lower.</div>
+  {% endif %}
+
+  <h2>How the score was calculated</h2>
+  <div class="card">
+    <table>
+      <tr><th>Category</th><th class="num">Problems</th><th class="num">Points lost</th></tr>
+      {% for row in categories %}
+      <tr{% if row.count == 0 %} class="zero"{% endif %}>
+        <td>{{ row.name }}</td><td class="num">{{ row.count }}</td>
+        <td class="num">{% if row.points %}&minus;{{ row.points }}{% else %}0{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  <div class="sub">Code starts at 100 points. Each High problem costs 10, each Medium 5, each Low 2. The score cannot go below 0.</div>
+
+  <h2>Scanners used</h2>
+  <div class="card">
+    <table>
+      <tr><th>Scanner</th><th>Status</th><th class="num">Results</th><th class="num">Time</th></tr>
+      {% for scanner in summary.scanners %}
+      <tr>
+        <td>{{ scanner.name }}</td>
+        <td>{{ scanner.status }}{% if scanner.detail %} &ndash; {{ scanner.detail }}{% endif %}</td>
+        <td class="num">{{ scanner.raw_count }}</td>
+        <td class="num">{{ "%.1f"|format(scanner.seconds) }} s</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <h2>Problems found ({{ summary.total }})</h2>
+  {% if not summary.findings %}
+  <div class="card allclear">No vulnerabilities found.</div>
+  {% endif %}
+  {% for item in summary.findings %}
+  <article class="card finding {{ item.severity }}">
+    <header>
+      <span class="pill {{ item.severity }}">{{ item.severity }} &minus;{{ item.points }}</span>
+      <h3>{{ item.category_name }}</h3>
+      <span class="where">{{ item.file }}, line {{ item.line }}</span>
+    </header>
+    {% if item.code %}<pre>{{ item.code }}</pre>{% endif %}
+    <dl>
+      <dt>Scanner said</dt><dd>{{ item.message }}</dd>
+      <dt>Why it matters</dt><dd>{{ item.why }}</dd>
+      <dt>How to fix</dt><dd>{{ item.fix }}</dd>
+      <dt>Found by</dt><dd>{{ item.tools|join(", ") }}</dd>
+    </dl>
+  </article>
+  {% endfor %}
+
+  <footer>Generated by PyVulnScan using Bandit, Semgrep, and detect-secrets. A clean report means these scanners found nothing; it does not prove the code has no vulnerabilities.</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,4 @@
+bandit
+semgrep
+detect-secrets
+jinja2
